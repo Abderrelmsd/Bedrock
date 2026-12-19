@@ -6,7 +6,7 @@ All notable changes to Bedrock are recorded here. The format follows [Keep a Cha
 
 ### Changed
 
-- NuGet package ID is now `abderrelmsd.Bedrock` (the `abderrelmsd.` prefix avoids clashes on nuget.org). Namespaces and assembly names are unchanged. Packages come from nuget.org, so the GitHub Packages feed and its sign-in are gone from `nuget.config` and CI.
+- NuGet package ID is now `Abderrelmsd.Bedrock` (the `Abderrelmsd.` prefix avoids clashes on nuget.org). Namespaces and assembly names are unchanged. Packages come from nuget.org, so the GitHub Packages feed and its sign-in are gone from `nuget.config` and CI.
 - Package version set to 0.4.1, the version the other packages in this set already depend on.
 
 ### Added

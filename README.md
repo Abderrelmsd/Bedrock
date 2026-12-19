@@ -7,7 +7,7 @@ Bedrock is the base for every package that owns data (Passport, Chronicle, Silo 
 ## Install
 
 ```bash
-dotnet add package abderrelmsd.Bedrock
+dotnet add package Abderrelmsd.Bedrock
 ```
 
 ## Quick start
