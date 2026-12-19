@@ -2,7 +2,7 @@
   <PropertyGroup>
     <RepositoryUrl>https://github.com/Abderrelmsd/Bedrock</RepositoryUrl>
     <PackageProjectUrl>https://github.com/Abderrelmsd/Bedrock</PackageProjectUrl>
-    <PackageId>Bedrock</PackageId>
+    <PackageId>abderrelmsd.Bedrock</PackageId>
     <Description>Tenant-scoped data-access toolkit: tenant context, Postgres row-level-security convention, EF Core migration extension, system-bypass connection factory. Hard deletes only.</Description>
     <PackageTags>dotnet;csharp;multi-tenant;postgresql;entity-framework-core;row-level-security</PackageTags>
     <RootNamespace>Bedrock</RootNamespace>
