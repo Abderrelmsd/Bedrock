@@ -68,7 +68,13 @@ public sealed class FixedTenantContext(string? tenantId, bool isSystem = false) 
 }
 
 /// <summary>Marks an entity as tenant-owned. Every tenant table — including join tables — carries <c>TenantId</c>, even where derivable via a FK.</summary>
-public interface ITenantScoped
+public interface ITenantScoped : ITenantScoped<string>;
+
+/// <summary>
+/// A tenant-owned entity whose tenant key is <typeparamref name="TKey"/>: <see cref="string"/> (<see cref="ITenantScoped"/>) or
+/// <see cref="Guid"/> for a <c>uuid</c> column (with <see cref="TenantKeyType.Uuid"/> policies). The ambient tenant id is the key's text form.
+/// </summary>
+public interface ITenantScoped<TKey> where TKey : notnull
 {
-    string TenantId { get; set; }
+    TKey TenantId { get; set; }
 }

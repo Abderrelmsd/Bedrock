@@ -10,10 +10,12 @@ public sealed class PgFixture : IAsyncLifetime
 {
     private PostgreSqlContainer? _container;
     public bool Available { get; private set; }
-    public string? UnavailableReason { get; private set; }
+    // xUnit rejects a null skip reason even when the test runs, so it is never null.
+    public string UnavailableReason { get; private set; } = "Docker/Postgres unavailable";
     public string AppCs { get; private set; } = "";
     public string SystemCs { get; private set; } = "";
     public string AdminCs { get; private set; } = "";
+    public string LoginCs { get; private set; } = "";
 
     public async ValueTask InitializeAsync()
     {
@@ -32,6 +34,16 @@ public sealed class PgFixture : IAsyncLifetime
                 "CREATE TABLE unprotected (id int, tenant_id text)",
                 BedrockMigrationExtensions.EnableTenantRlsSql("orders"),
                 "GRANT SELECT, INSERT, UPDATE, DELETE ON orders, unprotected TO app_user, app_system",
+                // Transaction scope: the login holds no grants and switches to the RLS-bound role inside each transaction.
+                "CREATE ROLE app_rls NOLOGIN NOBYPASSRLS",
+                "CREATE ROLE app_login LOGIN PASSWORD 'login' NOBYPASSRLS NOINHERIT",
+                "GRANT app_rls TO app_login",
+                "CREATE TABLE invoices (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, name text NOT NULL)",
+                BedrockMigrationExtensions.EnableTenantRlsSql("invoices", keyType: TenantKeyType.Uuid, role: "app_rls"),
+                "GRANT SELECT, INSERT, UPDATE, DELETE ON invoices TO app_rls, app_system",
+                "CREATE TABLE invoice_lines (id uuid PRIMARY KEY, tenant_id uuid NOT NULL, invoice_id uuid NOT NULL, text text NOT NULL)",
+                BedrockMigrationExtensions.EnableTenantRlsSql("invoice_lines", keyType: TenantKeyType.Uuid, role: "app_rls"),
+                "GRANT SELECT, INSERT, UPDATE, DELETE ON invoice_lines TO app_rls, app_system",
             })
             {
                 await using var cmd = new NpgsqlCommand(sql, admin);
@@ -40,6 +52,8 @@ public sealed class PgFixture : IAsyncLifetime
             var b = new NpgsqlConnectionStringBuilder(AdminCs);
             AppCs = new NpgsqlConnectionStringBuilder(AdminCs) { Username = "app_user", Password = "app" }.ConnectionString;
             SystemCs = new NpgsqlConnectionStringBuilder(AdminCs) { Username = "app_system", Password = "sys" }.ConnectionString;
+            // One pooled connection, so a test can see what the next user of that connection inherits.
+            LoginCs = new NpgsqlConnectionStringBuilder(AdminCs) { Username = "app_login", Password = "login", MaxPoolSize = 1 }.ConnectionString;
             Available = true;
         }
         catch (Exception ex)
@@ -124,6 +138,9 @@ public class PostgresRlsTests(PgFixture pg) : IClassFixture<PgFixture>
         var factory = sp.CreateScope().ServiceProvider.GetRequiredService<IBedrockConnectionFactory>();
 
         await Assert.ThrowsAsync<TenantViolationException>(() => factory.OpenSystemConnectionAsync());
+        var suffix = Guid.NewGuid().ToString("N")[..6];
+        using (tenants.Use("a" + suffix)) { await using var c = await factory.OpenTenantConnectionAsync(); await Insert(c, "a" + suffix, "a-order"); }
+        using (tenants.Use("b" + suffix)) { await using var c = await factory.OpenTenantConnectionAsync(); await Insert(c, "b" + suffix, "b-order"); }
         using (tenants.UseSystem())
         {
             await using var c = await factory.OpenSystemConnectionAsync();

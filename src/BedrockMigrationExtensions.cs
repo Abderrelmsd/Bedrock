@@ -12,23 +12,30 @@ public static partial class BedrockMigrationExtensions
     /// visibility (USING) and writes (WITH CHECK) to <c>tenant_id = current_setting('app.tenant_id', true)</c>.
     /// With no tenant set the setting is NULL, the comparison is never true, and no row is visible — fail closed.
     /// </summary>
+    /// <param name="keyType">The tenant column's type: <see cref="TenantKeyType.Uuid"/> casts the setting (an empty setting becomes NULL, matching nothing).</param>
+    /// <param name="role">The role the policy applies to (<see cref="BedrockOptions.ApplicationRole"/>); null applies it to every role.</param>
     public static OperationBuilder<SqlOperation> EnableTenantRls(this MigrationBuilder migrationBuilder, string table, string schema = "public",
-        string tenantColumn = RlsConvention.DefaultColumn, string setting = RlsConvention.DefaultSetting)
-        => migrationBuilder.Sql(EnableTenantRlsSql(table, schema, tenantColumn, setting));
+        string tenantColumn = RlsConvention.DefaultColumn, string setting = RlsConvention.DefaultSetting, TenantKeyType keyType = TenantKeyType.Text, string? role = null)
+        => migrationBuilder.Sql(EnableTenantRlsSql(table, schema, tenantColumn, setting, keyType, role));
 
     /// <summary>Reverses <see cref="EnableTenantRls"/>.</summary>
     public static OperationBuilder<SqlOperation> DisableTenantRls(this MigrationBuilder migrationBuilder, string table, string schema = "public")
         => migrationBuilder.Sql(DisableTenantRlsSql(table, schema));
 
-    public static string EnableTenantRlsSql(string table, string schema = "public", string tenantColumn = RlsConvention.DefaultColumn, string setting = RlsConvention.DefaultSetting)
+    public static string EnableTenantRlsSql(string table, string schema = "public", string tenantColumn = RlsConvention.DefaultColumn, string setting = RlsConvention.DefaultSetting,
+        TenantKeyType keyType = TenantKeyType.Text, string? role = null)
     {
         var t = $"{Ident(schema)}.{Ident(table)}";
-        var predicate = $"{Ident(tenantColumn)} = current_setting({Literal(setting)}, true)";
+        var current = keyType == TenantKeyType.Uuid
+            ? $"NULLIF(current_setting({Literal(setting)}, true), '')::uuid"
+            : $"current_setting({Literal(setting)}, true)";
+        var predicate = $"{Ident(tenantColumn)} = {current}";
+        var to = role is null ? "" : $" TO {Ident(role)}";
         return $"""
             ALTER TABLE {t} ENABLE ROW LEVEL SECURITY;
             ALTER TABLE {t} FORCE ROW LEVEL SECURITY;
             DROP POLICY IF EXISTS {RlsConvention.PolicyName} ON {t};
-            CREATE POLICY {RlsConvention.PolicyName} ON {t} USING ({predicate}) WITH CHECK ({predicate});
+            CREATE POLICY {RlsConvention.PolicyName} ON {t}{to} USING ({predicate}) WITH CHECK ({predicate});
             """;
     }
 
